@@ -72,7 +72,7 @@ http://localhost:8000/docs
 
 Regular MongoDB, Atlas Search, and Atlas Vector Search indexes are created automatically on service startup.
 
-The Atlas user in `MONGODB_URI` must have permission to create Search indexes. To disable automatic Atlas Search / Vector Search index creation, set `CREATE_SEARCH_INDEXES_ON_STARTUP=false`.
+The Atlas user in `MONGODB_URI` must have permission to create Search indexes. To disable automatic Atlas Search / Vector Search index creation, set `CREATE_SEARCH_INDEXES_ON_STARTUP=false`. Existing indexes are status-checked without blocking startup; missing indexes are created and waited on. To force startup to block until all indexes are queryable, set `WAIT_FOR_SEARCH_INDEXES_ON_STARTUP=true`.
 
 Required index names used by default:
 

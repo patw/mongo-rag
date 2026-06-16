@@ -185,7 +185,7 @@ not directly from arbitrary end-user input.
 
 ## 6. Regular MongoDB Indexes
 
-The FastAPI service creates these regular B-tree indexes on startup, along with the Atlas Search and Vector Search indexes defined below when `CREATE_SEARCH_INDEXES_ON_STARTUP=true`.
+The FastAPI service creates these regular B-tree indexes on startup, along with the Atlas Search and Vector Search indexes defined below when `CREATE_SEARCH_INDEXES_ON_STARTUP=true`. Existing Search / Vector Search indexes are status-checked without blocking startup by default; missing indexes are created and waited on. Set `WAIT_FOR_SEARCH_INDEXES_ON_STARTUP=true` to block startup until all required Search / Vector Search indexes are queryable.
 
 ### `parents`
 

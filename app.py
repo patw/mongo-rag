@@ -24,6 +24,7 @@ class Settings(BaseSettings):
     app_name: str = Field(default="mongo-rag", alias="APP_NAME")
     log_level: str = Field(default="INFO", alias="LOG_LEVEL")
     create_search_indexes_on_startup: bool = Field(default=True, alias="CREATE_SEARCH_INDEXES_ON_STARTUP")
+    wait_for_search_indexes_on_startup: bool = Field(default=False, alias="WAIT_FOR_SEARCH_INDEXES_ON_STARTUP")
     search_index_poll_timeout_seconds: int = Field(default=300, alias="SEARCH_INDEX_POLL_TIMEOUT_SECONDS")
     search_index_poll_interval_seconds: int = Field(default=5, alias="SEARCH_INDEX_POLL_INTERVAL_SECONDS")
 
@@ -280,7 +281,9 @@ def ensure_search_indexes() -> None:
 
     for collection_name, models in search_index_models().items():
         collection = collection_by_name[collection_name]
-        existing_names = {index.get("name") for index in collection.list_search_indexes()}
+        existing_indexes = list(collection.list_search_indexes())
+        existing_names = {index.get("name") for index in existing_indexes}
+        expected_names = [model.document["name"] for model in models]
         missing_models = [model for model in models if model.document["name"] not in existing_names]
 
         if missing_models:
@@ -294,7 +297,31 @@ def ensure_search_indexes() -> None:
         else:
             logger.info("Atlas Search indexes already exist on %s.%s", settings.db_name, collection_name)
 
-        wait_for_search_indexes(collection, [model.document["name"] for model in models])
+        log_search_index_status(collection, expected_names)
+        if settings.wait_for_search_indexes_on_startup or missing_models:
+            wait_for_search_indexes(collection, expected_names)
+
+
+def log_search_index_status(collection: Collection, index_names: list[str]) -> None:
+    """Log current Search/Vector Search index state without blocking startup."""
+    expected = set(index_names)
+    seen = set()
+    for index in collection.list_search_indexes():
+        name = index.get("name")
+        if name not in expected:
+            continue
+        seen.add(name)
+        logger.info(
+            "Atlas Search index %s.%s status=%s queryable=%s",
+            collection.name,
+            name,
+            index.get("status"),
+            index.get("queryable"),
+        )
+
+    missing = expected - seen
+    if missing:
+        logger.warning("Atlas Search indexes missing from %s: %s", collection.name, ", ".join(sorted(missing)))
 
 
 def wait_for_search_indexes(collection: Collection, index_names: list[str]) -> None:
@@ -664,7 +691,12 @@ def search_chunks_hybrid_with_parents(req: HybridParentSearchRequest) -> dict[st
     pipeline = [
         rank_fusion_stage(req),
         {"$limit": req.candidate_chunk_limit},
-        {"$set": {"rank_fusion_score": {"$meta": "score"}, "score_details": {"$meta": "scoreDetails"}}},
+        {
+            "$set": {
+                "rank_fusion_score": {"$meta": "score"},
+                **({"score_details": {"$meta": "scoreDetails"}} if req.score_details else {}),
+            }
+        },
         {"$sort": {"rank_fusion_score": -1}},
         {
             "$group": {
@@ -680,7 +712,7 @@ def search_chunks_hybrid_with_parents(req: HybridParentSearchRequest) -> dict[st
                         "text": "$text",
                         "metadata": "$metadata",
                         "score": "$rank_fusion_score",
-                        "score_details": "$score_details",
+                        **({"score_details": "$score_details"} if req.score_details else {}),
                     }
                 },
             }
