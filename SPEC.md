@@ -732,7 +732,7 @@ Implementation details:
   "chunk_overlap_chars": 150,
   "hybrid_vector_weight": 0.7,
   "hybrid_lexical_weight": 0.3,
-  "vector_candidates_multiplier": 20,
+  "vector_num_candidates": 100,
   "chunk_retrieval_limit": 50,
   "final_parent_limit": 10,
   "max_chunks_per_parent": 3
@@ -745,7 +745,7 @@ Implementation details:
 
 - Automated Embedding is asynchronous. Newly inserted chunks may take time to become queryable in vector search.
 - `$rankFusion` can fuse pipelines only over the same collection. This design fuses vector and lexical retrieval on `chunks`, then joins `parents` afterward.
-- `numCandidates` should generally start around `20 * limit`, then be tuned for recall/latency.
+- `numCandidates` defaults to `100` in the service, then can be tuned per request for recall/latency.
 - Use dedicated Atlas Search Nodes for production workloads.
 - Monitor Automated Embedding token usage, rate limits, index state, and indexing lag.
 - Always include `tenant_id` and `namespace_id` in every query path.

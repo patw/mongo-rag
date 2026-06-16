@@ -286,7 +286,6 @@ def run_benchmark(args: argparse.Namespace) -> None:
                 "namespace_id": namespace,
                 "query": "rotating encryption keys at rest",
                 "limit": 5,
-                "num_candidates": 50,
             }
             response, elapsed_ms, attempts = poll_search(
                 metrics,
@@ -310,7 +309,6 @@ def run_benchmark(args: argparse.Namespace) -> None:
                 "limit": 5,
                 "vector_limit": 10,
                 "lexical_limit": 10,
-                "num_candidates": 50,
             }
             response, elapsed_ms = timed(
                 metrics,

@@ -44,8 +44,22 @@ DB_NAME=rag
 
 ## Run
 
+Use the helper script:
+
+```bash
+./scripts/run_uvicorn.sh
+```
+
+Or run uvicorn directly:
+
 ```bash
 uvicorn app:app --reload --host 0.0.0.0 --port 8000
+```
+
+The helper script reads `.env`, activates `.venv` if it exists, and supports overrides:
+
+```bash
+HOST=127.0.0.1 PORT=8080 RELOAD=false ./scripts/run_uvicorn.sh
 ```
 
 Open API docs:
@@ -67,6 +81,30 @@ Required index names used by default:
 | `chunks` | `chunks_vector_autoembed_voyage4_scalar` | `vectorSearch` |
 | `chunks` | `chunks_text_search` | `search` |
 | `parents` | `parents_text_search` | `search` |
+
+## Command-Line Markdown Ingest
+
+After starting the API, ingest a Markdown file from the command line:
+
+```bash
+python scripts/ingest_markdown.py README.md \
+  --tenant-id tenant_acme \
+  --namespace-id kb_public \
+  --url https://docs.example.com/readme \
+  --pretty
+```
+
+The script calls `POST /ingest/markdown`, derives a title from the first `#` heading when `--title` is omitted, and supports metadata:
+
+```bash
+python scripts/ingest_markdown.py docs/security.md \
+  --tenant-id tenant_acme \
+  --namespace-id kb_public \
+  --url https://docs.example.com/security \
+  --metadata '{"product":"security","language":"en"}'
+```
+
+Use `python scripts/ingest_markdown.py --help` for all options.
 
 ## Benchmark / Functional Test
 
@@ -219,4 +257,4 @@ This project is licensed under the MIT License. See [`LICENSE`](./LICENSE).
 
 - Automated Embedding is asynchronous. Newly ingested chunks may not be immediately available in vector search until the Vector Search index finishes processing them.
 - `$rankFusion` can only fuse pipelines over the same collection. This service fuses vector and lexical searches on `chunks`, then optionally looks up parent documents.
-- `num_candidates` defaults to `max(limit * 20, 100)` for vector search unless explicitly supplied.
+- `num_candidates` defaults to `100` for every vector search path unless explicitly supplied.

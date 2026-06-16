@@ -43,6 +43,7 @@ chunks: Collection = db["chunks"]
 CHUNKS_VECTOR_INDEX_NAME = "chunks_vector_autoembed_voyage4_scalar"
 CHUNKS_TEXT_INDEX_NAME = "chunks_text_search"
 PARENTS_TEXT_INDEX_NAME = "parents_text_search"
+DEFAULT_VECTOR_NUM_CANDIDATES = 100
 
 
 app = FastAPI(
@@ -123,7 +124,7 @@ class SearchRequest(BaseModel):
 
 
 class VectorSearchRequest(SearchRequest):
-    num_candidates: int | None = Field(default=None, ge=1, le=100000)
+    num_candidates: int = Field(default=DEFAULT_VECTOR_NUM_CANDIDATES, ge=1, le=100000)
     model: str = "voyage-4"
     index_name: str = CHUNKS_VECTOR_INDEX_NAME
 
@@ -131,7 +132,7 @@ class VectorSearchRequest(SearchRequest):
 class HybridSearchRequest(SearchRequest):
     vector_limit: int = Field(default=50, ge=1, le=500)
     lexical_limit: int = Field(default=50, ge=1, le=500)
-    num_candidates: int | None = Field(default=None, ge=1, le=100000)
+    num_candidates: int = Field(default=DEFAULT_VECTOR_NUM_CANDIDATES, ge=1, le=100000)
     vector_weight: float = Field(default=0.7, ge=0)
     lexical_weight: float = Field(default=0.3, ge=0)
     model: str = "voyage-4"
@@ -391,7 +392,6 @@ def heading_path(header_metadata: dict[str, Any]) -> list[str]:
 
 def vector_stage(req: VectorSearchRequest | HybridSearchRequest, limit: int | None = None) -> dict[str, Any]:
     final_limit = limit if limit is not None else req.limit
-    num_candidates = req.num_candidates or max(final_limit * 20, 100)
     return {
         "$vectorSearch": {
             "index": getattr(req, "vector_index_name", getattr(req, "index_name", CHUNKS_VECTOR_INDEX_NAME)),
@@ -404,7 +404,7 @@ def vector_stage(req: VectorSearchRequest | HybridSearchRequest, limit: int | No
                     {"namespace_id": req.namespace_id},
                 ]
             },
-            "numCandidates": num_candidates,
+            "numCandidates": req.num_candidates,
             "limit": final_limit,
         }
     }
@@ -649,7 +649,7 @@ def search_chunks_hybrid(req: HybridSearchRequest) -> dict[str, Any]:
         "rank_fusion_score": {"$meta": "score"},
     }
     if req.score_details:
-        project["score_details"] = {"$meta": "searchScoreDetails"}
+        project["score_details"] = {"$meta": "scoreDetails"}
 
     pipeline = [
         rank_fusion_stage(req),
@@ -664,7 +664,7 @@ def search_chunks_hybrid_with_parents(req: HybridParentSearchRequest) -> dict[st
     pipeline = [
         rank_fusion_stage(req),
         {"$limit": req.candidate_chunk_limit},
-        {"$set": {"rank_fusion_score": {"$meta": "score"}}},
+        {"$set": {"rank_fusion_score": {"$meta": "score"}, "score_details": {"$meta": "scoreDetails"}}},
         {"$sort": {"rank_fusion_score": -1}},
         {
             "$group": {
@@ -680,6 +680,7 @@ def search_chunks_hybrid_with_parents(req: HybridParentSearchRequest) -> dict[st
                         "text": "$text",
                         "metadata": "$metadata",
                         "score": "$rank_fusion_score",
+                        "score_details": "$score_details",
                     }
                 },
             }
